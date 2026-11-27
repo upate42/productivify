@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎧 PRODUCTIVIFY | Mood OS</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: rgba(15, 15, 25, 0.85);
+    --accent: #00f2ff;
+    --accent2: #ff00ff;
+    --accent3: #00ff88;
+    --text: #e0e0ff;
+    --muted: #8888aa;
+    --glass-border: rgba(255,255,255,0.08);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    position: relative;
+  }
+
+  /* ---------- BACKGROUND ---------- */
+  #canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .bg-gradient {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(0,242,255,0.06) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255,0,255,0.06) 0%, transparent 50%);
+    z-index: 0;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed;
+    top: 20px; left: 20px; right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  #clock {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-shadow: 0 0 15px var(--accent);
+    pointer-events: auto;
+  }
+
+  #date {
+    font-size: 0.8rem;
+    color: var(--muted);
+    pointer-events: auto;
+  }
+
+  #mood-chip {
+    background: rgba(0,242,255,0.1);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    pointer-events: auto;
+    cursor: default;
+  }
+
+  /* ---------- MAIN LAYOUT ---------- */
+  .main {
+    position: relative;
+    z-index: 10;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 30px 20px;
+    height: calc(100vh - 120px);
+    display: grid;
+    grid-template-columns: 340px 1fr 340px;
+    grid-template-rows: 1fr;
+    gap: 20px;
+  }
+
+  /* ---------- PANELS ---------- */
+  .panel {
+    background: var(--panel);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--glass-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .panel-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 10px var(--accent);
+  }
+
+  .panel-body {
+    padding: 20px 24px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  /* ---------- TIMER CENTER ---------- */
+  #center-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  #timer-display {
+    font-size: 8rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    text-shadow: 0 0 40px var(--accent);
+    margin-bottom: 10px;
+    position: relative;
+  }
+
+  #timer-sub {
+    font-size: 1.5rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    margin-bottom: 30px;
+  }
+
+  .timer-ring {
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    border: 4px solid rgba(0,242,255,0.15);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 30px;
+  }
+
+  .timer-ring::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 4px solid transparent;
+    border-top: 4px solid var(--accent);
+    animation: spin 2s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .timer-controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    padding: 12px 24px;
+    border-radius: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,242,255,0.2);
+  }
+
+  .btn.active, .btn.primary {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    box-shadow: 0 0 30px rgba(0,242,255,0.4);
+  }
+
+  .btn.primary:hover {
+    background: #00d4e0;
+  }
+
+  .btn.danger {
+    border-color: #ff3366;
+    color: #ff3366;
+  }
+
+  .btn.danger:hover {
+    background: #ff3366;
+    color: #fff;
+  }
+
+  .btn.secondary {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .btn.secondary:hover {
+    background: var(--accent2);
+    color: #fff;
+  }
+
+  /* ---------- MOOD SELECTOR ---------- */
+  .mood-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .mood-chip {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 14px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .mood-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,242,255,0.1);
+  }
+
+  .mood-chip.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    box-shadow: 0 0 25px rgba(0,242,255,0.3);
+  }
+
+  .mood-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin: 0 auto 4px;
+  }
+
+  .dot-focus { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .dot-chill { background: #aa00ff; box-shadow: 0 0 10px #aa00ff; }
+  .dot-energy { background: var(--accent3); box-shadow: 0 0 10px var(--accent3); }
+  .dot-happy { background: #ffd700; box-shadow: 0 0 10px #ffd700; }
+  .dot-melancholy { background: #ff6b9d; box-shadow: 0 0 10px #ff6b9d; }
+  .dot-sleepy { background: #9b59b6; box-shadow: 0 0 10px #9b59b6; }
+  .dot-flow { background: #f1c40f; box-shadow: 0 0 10px #f1c40f; }
+
+  /* ---------- AUTO TUNE ---------- */
+  .auto-tune-section {
+    background: rgba(0,242,255,0.05);
+    border: 1px dashed var(--accent);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  .auto-tune-title {
+    color: var(--accent);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .auto-tune-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    color: #000;
+    font-weight: 800;
+    padding: 14px 28px;
+    border-radius: 14px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    box-shadow: 0 0 40px rgba(0,242,255,0.4);
+    transition: transform 0.2s;
+  }
+
+  .auto-tune-btn:hover {
+    transform: scale(1.05);
+    filter: brightness(1.2);
+  }
+
+  .auto-tune-btn:active { transform: scale(0.95); }
+
+  /* ---------- MUSIC SERVICES ---------- */
+  .services-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .service-btn {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    padding: 14px;
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .service-btn:hover {
+    border-color: var(--accent);
+    background: rgba(0,242,255,0.1);
+    color: var(--accent);
+  }
+
+  .service-btn.spotify { border-color: #1db954; color: #1db954; }
+  .service-btn.spotify:hover { background: rgba(29,185,84,0.15); color: #1db954; }
+  .service-btn.apple { border-color: #fc3c45; color: #fc3c45; }
+  .service-btn.apple:hover { background: rgba(252,60,69,0.15); color: #fc3c45; }
+  .service-btn.youtube { border-color: #ff0000; color: #ff0000; }
+  .service-btn.youtube:hover { background: rgba(255,0,0,0.15); color: #ff0000; }
+  .service-btn.soundcloud { border-color: #ff5500; color: #ff5500; }
+  .service-btn.soundcloud:hover { background: rgba(255,85,0,0.15); color: #ff5500; }
+
+  /* ---------- NOW PLAYING ---------- */
+  .now-playing {
+    background: linear-gradient(135deg, rgba(0,242,255,0.1), rgba(255,0,255,0.1));
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .now-playing::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transform: scaleX(0);
+    transition: transform 0.3s;
+  }
+
+  .now-playing.active::before { transform: scaleX(1); }
+
+  .np-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .np-cover {
+    width: 60px; height: 60px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    border: 1px solid var(--glass-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  }
+
+  .np-info h3 {
+    font-size: 1rem;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .np-info p {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .np-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+  }
+
+  /* ---------- TASKS ---------- */
+  .task-item {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .task-checkbox {
+    width: 18px; height: 18px;
+    border: 2px solid var(--glass-border);
+    border-radius: 4px;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  .task-checkbox:checked {
+    background: var(--accent3);
+    border-color: var(--accent3);
+  }
+
+  .task-text {
+    flex: 1;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .task-text.done { text-decoration: line-through; color: var(--muted); }
+
+  .task-delete {
+    background: transparent;
+    border: none;
+    color: #ff3366;
+    cursor: pointer;
+    font-size: 0.8rem;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .task-item:hover .task-delete { opacity: 1; }
+
+  .task-input {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--glass-border);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    font-family: inherit;
+    font-size: 0.9rem;
+  }
+
+  .task-input::placeholder { color: var(--muted); }
+
+  /* ---------- NOTES ---------- */
+  .note-textarea {
+    width: 100%;
+    height: 140px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--glass-border);
+    color: #fff;
+    padding: 14px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    resize: vertical;
+    margin-bottom: 15px;
+  }
+
+  .note-textarea::placeholder { color: var(--muted); }
+
+  /* ---------- STATS ---------- */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 8px 0;
+  }
+
+  .stat-row strong { color: var(--text); }
+
+  /* ---------- SCROLLBAR ---------- */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width: 900px) {
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr auto;
+      height: auto;
+      min-height: 100vh;
+      padding-bottom: 100px;
+    }
+    #center-panel { order: 2; }
+    #left-panel { order: 1; }
+    #right-panel { order: 3; }
+    #timer-display { font-size: 5rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div class="bg-gradient"></div>
+
+<div id="hud">
+  <div id="clock">00:00</div>
+  <div id="date">Loading...</div>
+  <div id="mood-chip">FOCUS MODE</div>
+</div>
+
+<div class="main">
+
+  <!-- LEFT: Tasks & Notes -->
+  <div id="left-panel" class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Tasks</span>
+    </div>
+    <div class="panel-body">
+      <input type="text" id="task-input" class="task-input" placeholder="Add a task...">
+      <div id="task-list"></div>
+      <div style="margin-top:25px;">
+        <h3 style="color:var(--accent); font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">🎯 Daily Goal</h3>
+        <input type="text" id="goal-input" class="task-input" placeholder="What will you achieve today?">
+      </div>
+      <div style="margin-top:25px;">
+        <h3 style="color:var(--accent3); font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">📝 Notes</h3>
+        <textarea id="note-input" class="note-textarea" placeholder="Jot down ideas..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Timer + Music -->
+  <div id="center-panel" class="panel">
+    <div class="panel-body" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
+      <div id="mode-badge" style="font-size:0.8rem; color:var(--accent2); text-transform:uppercase; letter-spacing:2px; margin-bottom:8px; font-weight:700;">WORK SESSION</div>
+      <div id="timer-display">25:00</div>
+      <div id="timer-sub">FOCUS TIME</div>
+      
+      <div class="timer-ring"></div>
+
+      <div class="timer-controls">
+        <button id="start-btn" class="btn primary">START</button>
+        <button id="reset-btn" class="btn danger">RESET</button>
+        <button id="skip-btn" class="btn secondary">SKIP</button>
+      </div>
+
+      <div class="auto-tune-section">
+        <span class="auto-tune-title">🎵 Auto-Tune</span>
+        <button id="auto-tune-btn" class="auto-tune-btn">Tune to Mood</button>
+      </div>
+
+      <div class="now-playing" id="now-playing">
+        <div class="np-header">
+          <div class="np-cover" id="np-cover">🎵</div>
+          <div class="np-info">
+            <h3 id="np-title">No song playing</h3>
+            <p id="np-artist">Auto-tune to get a recommendation</p>
+          </div>
+        </div>
+        <div class="np-actions">
+          <button class="btn" onclick="openService('spotify')" style="flex:1">Open Spotify</button>
+          <button class="btn" onclick="openService('apple')" style="flex:1">Open Apple Music</button>
+          <button class="btn" onclick="openService('youtube')" style="flex:1">Open YouTube Music</button>
+        </div>
+      </div>
+
+      <div class="services-grid">
+        <button class="service-btn spotify" onclick="openService('spotify')" title="Open Spotify Web Player">Spotify</button>
+        <button class="service-btn apple" onclick="openService('apple')" title="Open Apple Music Web Player">Apple Music</button>
+        <button class="service-btn youtube" onclick="openService('youtube')" title="Open YouTube Music">YouTube Music</button>
+        <button class="service-btn soundcloud" onclick="openService('soundcloud')" title="Open SoundCloud">SoundCloud</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Mood Selector -->
+  <div id="right-panel" class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Mood</span>
+    </div>
+    <div class="panel-body">
+      <div class="mood-grid">
+        <div class="mood-chip active" data-mood="focus" onclick="setMood('focus', this)">
+          <div class="mood-dot dot-focus"></div>
+          <span>Focus</span>
+        </div>
+        <div class="mood-chip" data-mood="chill" onclick="setMood('chill', this)">
+          <div class="mood-dot dot-chill"></div>
+          <span>Chill</span>
+        </div>
+        <div class="mood-chip" data-mood="energy" onclick="setMood('energy', this)">
+          <div class="mood-dot dot-energy"></div>
+          <span>Energy</span>
+        </div>
+        <div class="mood-chip" data-mood="happy" onclick="setMood('happy', this)">
+          <div class="mood-dot dot-happy"></div>
+          <span>Happy</span>
+        </div>
+        <div class="mood-chip" data-mood="melancholy" onclick="setMood('melancholy', this)">
+          <div class="mood-dot dot-melancholy"></div>
+          <span>Melancholy</span>
+        </div>
+        <div class="mood-chip" data-mood="sleepy" onclick="setMood('sleepy', this)">
+          <div class="mood-dot dot-sleepy"></div>
+          <span>Sleepy</span>
+        </div>
+        <div class="mood-chip" data-mood="flow" onclick="setMood('flow', this)">
+          <div class="mood-dot dot-flow"></div>
+          <span>Flow</span>
+        </div>
+      </div>
+
+      <div style="margin-top:25px;">
+        <h3 style="color:var(--muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">📊 Session Stats</h3>
+        <div class="stat-row"><span>Focus Sessions</span><strong id="stat-focus">0</strong></div>
+        <div class="stat-row"><span>Breaks Taken</span><strong id="stat-break">0</strong></div>
+        <div class="stat-row"><span>Total Time</span><strong id="stat-total">0m</strong></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========== STATE ==========
+let state = {
+  mood: 'focus',
+  timeLeft: 25 * 60,
+  timerId: null,
+  isRunning: false,
+  mode: 'work', // work | break
+  sessions: 0,
+  breaks: 0,
+  totalSeconds: 0,
+  tasks: JSON.parse(localStorage.getItem('prod-tasks') || '[]'),
+  goal: localStorage.getItem('prod-goal') || '',
+  note: localStorage.getItem('prod-note') || ''
+};
+
+const MOODS = {
+  focus: { label: 'FOCUS MODE', color: '#00f2ff', work: 25, break: 5, songs: [
+    {t:'Neon Shadows',a:'Lorn',svc:'spotify'},
+    {t:'Focus Mode',a:'Tycho',svc:'apple'},
+    {t:'Deep Work',a:'Bonobo',svc:'youtube'},
+    {t:'Analog',a:'Boards of Canada',svc:'soundcloud'}
+  ]},
+  chill: { label: 'CHILL VIBES', color: '#aa00ff', work: 20, break: 10, songs: [
+    {t:'Weightless',a:'Marconi Union',svc:'spotify'},
+    {t:'Coffee Rain',a:'Nujabes',svc:'apple'},
+    {t:'Sunset Waves',a:'Khruangbin',svc:'youtube'},
+    {t:'Ambient 1',a:'Brian Eno',svc:'soundcloud'}
+  ]},
+  energy: { label: 'ENERGY MODE', color: '#00ff88', work: 30, break: 5, songs: [
+    {t:'Starboy',a:'The Weeknd',svc:'spotify'},
+    {t:'Can\'t Stop',a:'Red Hot Chili Peppers',svc:'apple'},
+    {t:'God\'s Plan',a:'Drake',svc:'youtube'},
+    {t:'Lean On',a:'Major Lazer',svc:'soundcloud'}
+  ]},
+  happy: { label: 'HAPPY HOURS', color: '#ffd700', work: 25, break: 5, songs: [
+    {t:'Good Days',a:'SZA',svc:'spotify'},
+    {t:'Happy',a:'Pharrell Williams',svc:'apple'},
+    {t:'Walking on Sunshine',a:'Katrina & The Waves',svc:'youtube'},
+    {t:'Can\'t Feel My Face',a:'The Weeknd',svc:'soundcloud'}
+  ]},
+  melancholy: { label: 'MOODY', color: '#ff6b9d', work: 20, break: 10, songs: [
+    {t:'Breathe Me',a:'Sia',svc:'spotify'},
+    {t:'The Night We Met',a:'Lord Huron',svc:'apple'},
+    {t:'Hurt',a:'Johnny Cash',svc:'youtube'},
+    {t:'Skinny Love',a:'Bon Iver',svc:'soundcloud'}
+  ]},
+  sleepy: { label: 'SLEEP MODE', color: '#9b59b6', work: 15, break: 15, songs: [
+    {t:'Weightless',a:'Marconi Union',svc:'spotify'},
+    {t:'Clair de Lune',a:'Debussy',svc:'apple'},
+    {t:'Watermark',a:'Enya',svc:'youtube'},
+    {t:'Spiegel im Spiegel',a:'Arvo Pärt',svc:'soundcloud'}
+  ]},
+  flow: { label: 'FLOW STATE', color: '#f1c40f', work: 45, break: 15, songs: [
+    {t:'Adagio for Strings',a:'Samuel Barber',svc:'spotify'},
+    {t:'Experience',a:'Ludovico Einaudi',svc:'apple'},
+    {t:'The Four Seasons',a:'Vivaldi',svc:'youtube'},
+    {t:'Gymnopédie No.1',a:'Erik Satie',svc:'soundcloud'}
+  ]}
+};
+
+// ========== DOM ==========
+const timeEl = document.getElementById('timer-display');
+const subEl = document.getElementById('timer-sub');
+const modeBadge = document.getElementById('mode-badge');
+const startBtn = document.getElementById('start-btn');
+const resetBtn = document.getElementById('reset-btn');
+const skipBtn = document.getElementById('skip-btn');
+const autoTuneBtn = document.getElementById('auto-tune-btn');
+const moodChips = document.querySelectorAll('.mood-chip');
+const npTitle = document.getElementById('np-title');
+const npArtist = document.getElementById('np-artist');
+const npCover = document.getElementById('np-cover');
+const nowPlaying = document.getElementById('now-playing');
+const taskInput = document.getElementById('task-input');
+const taskList = document.getElementById('task-list');
+const goalInput = document.getElementById('goal-input');
+const noteInput = document.getElementById('note-input');
+
+// ========== CLOCK ==========
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  document.getElementById('date').textContent = now.toLocaleDateString([], {weekday:'short', month:'short', day:'numeric'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ========== TIMER ==========
+function formatTime(s) {
+  const m = Math.floor(s / 60).toString().padStart(2,'0');
+  const sec = (s % 60).toString().padStart(2,'0');
+  return `${m}:${sec}`;
+}
+
+function updateTimerDisplay() {
+  timeEl.textContent = formatTime(state.timeLeft);
+  document.title = `${formatTime(state.timeLeft)} | Productivify`;
+}
+
+function applyMood(moodKey) {
+  const m = MOODS[moodKey];
+  state.mood = moodKey;
+  document.getElementById('mood-chip').textContent = m.label;
+  document.getElementById('mood-chip').style.borderColor = m.color;
+  document.getElementById('mood-chip').style.color = m.color;
+  
+  moodChips.forEach(c => c.classList.remove('active'));
+  document.querySelector(`[data-mood="${moodKey}"]`).classList.add('active');
+
+  if (!state.isRunning) {
+    state.timeLeft = (state.mode === 'work' ? m.work : m.break) * 60;
+    updateTimerDisplay();
+    modeBadge.textContent = state.mode === 'work' ? 'WORK SESSION' : 'BREAK TIME';
+    modeBadge.style.color = state.mode === 'work' ? '#00f2ff' : '#00ff88';
+    document.getElementById('timer-sub').textContent = state.mode === 'work' ? 'FOCUS TIME' : 'RECHARGE';
+  }
+}
+
+function setMood(moodKey, el) {
+  applyMood(moodKey);
+}
+
+function startTimer() {
+  if (state.isRunning) return;
+  state.isRunning = true;
+  startBtn.textContent = 'PAUSE';
+  state.timerId = setInterval(() => {
+    state.timeLeft--;
+    state.totalSeconds++;
+    updateTimerDisplay();
+    if (state.timeLeft <= 0) {
+      clearInterval(state.timerId);
+      state.isRunning = false;
+      startBtn.textContent = 'START';
+      if (state.mode === 'work') {
+        state.sessions++;
+        document.getElementById('stat-focus').textContent = state.sessions;
+        applyMood(state.mood); // reset to break length
+        state.mode = 'break';
+        modeBadge.textContent = 'BREAK TIME';
+        modeBadge.style.color = '#00ff88';
+        document.getElementById('timer-sub').textContent = 'RECHARGE';
+        document.getElementById('stat-break').textContent = ++state.breaks;
+      } else {
+        state.mode = 'work';
+        modeBadge.textContent = 'WORK SESSION';
+        modeBadge.style.color = '#00f2ff';
+        document.getElementById('timer-sub').textContent = 'FOCUS TIME';
+        applyMood(state.mood); // reset to work length
+      }
+      saveStats();
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  clearInterval(state.timerId);
+  state.isRunning = false;
+  startBtn.textContent = 'START';
+}
+
+function resetTimer() {
+  clearInterval(state.timerId);
+  state.isRunning = false;
+  startBtn.textContent = 'START';
+  applyMood(state.mood);
+}
+
+function skipTimer() {
+  clearInterval(state.timerId);
+  state.isRunning = false;
+  if (state.mode === 'work') {
+    state.mode = 'break';
+  } else {
+    state.mode = 'work';
+  }
+  startBtn.textContent = 'START';
+  applyMood(state.mood);
+}
+
+startBtn.addEventListener('click', () => state.isRunning ? pauseTimer() : startTimer());
+resetBtn.addEventListener('click', resetTimer);
+skipBtn.addEventListener('click', skipTimer);
+
+// ========== AUTO TUNE ==========
+function autoTune() {
+  const m = MOODS[state.mood];
+  const song = m.songs[Math.floor(Math.random() * m.songs.length)];
+  
+  npTitle.textContent = song.t;
+  npArtist.textContent = song.a + '  •  ' + song.svc.toUpperCase();
+  npCover.textContent = '🎵';
+  nowPlaying.classList.add('active');
+  
+  // Small confetti effect
+  for(let i=0;i<15;i++) createConfetti();
+  
+  // Announce
+  console.log(`🎧 Productivify Auto-Tune: ${song.t} by ${song.a} (${song.svc})`);
+}
+
+autoTuneBtn.addEventListener('click', autoTune);
+
+// ========== MUSIC SERVICES ==========
+function openService(svc) {
+  const urls = {
+    spotify: 'https://open.spotify.com/',
+    apple: 'https://music.apple.com/',
+    youtube: 'https://music.youtube.com/',
+    soundcloud: 'https://soundcloud.com/'
+  };
+  window.open(urls[svc], '_blank');
+}
+
+// ========== TASKS ==========
+function saveTasks() { localStorage.setItem('prod-tasks', JSON.stringify(state.tasks)); }
+function renderTasks() {
+  taskList.innerHTML = '';
+  state.tasks.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'task-item' + (t.done ? ' done' : '');
+    el.innerHTML = `
+      <div class="task-checkbox" onclick="toggleTask(${i})"></div>
+      <span class="task-text ${t.done?'done':''}">${escapeHtml(t.text)}</span>
+      <button class="task-delete" onclick="removeTask(${i)}">×</button>
+    `;
+    taskList.appendChild(el);
+  });
+}
+window.toggleTask = function(i) {
+  state.tasks[i].done = !state.tasks[i].done;
+  saveTasks(); renderTasks();
+};
+window.removeTask = function(i) {
+  state.tasks.splice(i,1);
+  saveTasks(); renderTasks();
+};
+taskInput.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter' && taskInput.value.trim()) {
+    state.tasks.push({text: taskInput.value.trim(), done: false});
+    taskInput.value = '';
+    saveTasks(); renderTasks();
+  }
+});
+
+// ========== GOAL & NOTE ==========
+goalInput.value = state.goal;
+goalInput.addEventListener('input', () => { state.goal = goalInput.value; localStorage.setItem('prod-goal', state.goal); });
+noteInput.value = state.note;
+noteInput.addEventListener('input', () => { state.note = noteInput.value; localStorage.setItem('prod-note', state.note); });
+
+// ========== STATS ==========
+function saveStats() {
+  localStorage.setItem('prod-sessions', state.sessions);
+  localStorage.setItem('prod-breaks', state.breaks);
+  localStorage.setItem('prod-total', state.totalSeconds);
+  document.getElementById('stat-total').textContent = Math.floor(state.totalSeconds / 60) + 'm';
+}
+function loadStats() {
+  state.sessions = parseInt(localStorage.getItem('prod-sessions') || '0');
+  state.breaks = parseInt(localStorage.getItem('prod-breaks') || '0');
+  state.totalSeconds = parseInt(localStorage.getItem('prod-total') || '0');
+  document.getElementById('stat-focus').textContent = state.sessions;
+  document.getElementById('stat-break').textContent = state.breaks;
+  document.getElementById('stat-total').textContent = Math.floor(state.totalSeconds / 60) + 'm';
+}
+
+// ========== CONFETTI ==========
+function createConfetti() {
+  const c = document.createElement('div');
+  c.style.position = 'fixed';
+  c.style.left = '50%';
+  c.style.top = '50%';
+  c.style.width = '6px';
+  c.style.height = '6px';
+  c.style.background = Math.random() > 0.5 ? '#00f2ff' : '#ff00ff';
+  c.style.borderRadius = '50%';
+  c.style.pointerEvents = 'none';
+  c.style.zIndex = '9999';
+  document.body.appendChild(c);
+  const angle = Math.random() * Math.PI * 2;
+  const distance = 100 + Math.random() * 100;
+  const tx = Math.cos(angle) * distance;
+  const ty = Math.sin(angle) * distance;
+  c.animate([
+    { transform: 'translate(0,0) scale(1)', opacity: 1 },
+    { transform: `translate(${tx}px,${ty}px) scale(0)`, opacity: 0 }
+  ], { duration: 600, easing: 'cubic-bezier(0,0,0.58,1)' });
+  setTimeout(() => c.remove(), 600);
+}
+
+function escapeHtml(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML;
+}
+
+// ========== INIT ==========
+loadStats();
+renderTasks();
+applyMood('focus');
+updateTimerDisplay();
+</script>
+
+</body>
+</html>
